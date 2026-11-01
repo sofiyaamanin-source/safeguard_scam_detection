@@ -1,0 +1,25 @@
+# Python and IDE
+.venv/
+venv/
+__pycache__/
+*.pyc
+.vscode/
+# Secrets (NEVER commit)
+.streamlit/secrets.toml
+.env
+.env.*
+# Local databases and user data
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+# Artifacts and exports
+*.pkl
+*.joblib
+
+test_supabase_auth.py
+
+.vscode/
+
