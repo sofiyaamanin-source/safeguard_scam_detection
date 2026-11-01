@@ -23,3 +23,6 @@ test_supabase_auth.py
 
 .vscode/
 
+
+# Ignore accidentally created nested repository
+/Safeguard/
