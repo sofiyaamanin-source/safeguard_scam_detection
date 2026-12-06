@@ -1,0 +1,476 @@
+{
+ "step16": {
+  "results": {
+   "C0_english_only": {
+    "train_rows": 4550,
+    "tfidf_features": 5873,
+    "smote_synthetic_vectors": 0,
+    "tests": {
+     "English": {
+      "n": 1135,
+      "accuracy": 0.9859,
+      "spam_precision": 1.0,
+      "spam_recall": 0.8333,
+      "spam_f1": 0.9091,
+      "ham_recall": 1.0,
+      "confusion": [
+       [
+        1039,
+        0
+       ],
+       [
+        16,
+        80
+       ]
+      ]
+     },
+     "Malay": {
+      "n": 600,
+      "accuracy": 0.8483,
+      "spam_precision": 1.0,
+      "spam_recall": 0.09,
+      "spam_f1": 0.1651,
+      "ham_recall": 1.0,
+      "confusion": [
+       [
+        500,
+        0
+       ],
+       [
+        91,
+        9
+       ]
+      ]
+     },
+     "Mixed": {
+      "n": 126,
+      "accuracy": 0.7698,
+      "spam_precision": 1.0,
+      "spam_recall": 0.5538,
+      "spam_f1": 0.7129,
+      "ham_recall": 1.0,
+      "confusion": [
+       [
+        61,
+        0
+       ],
+       [
+        29,
+        36
+       ]
+      ]
+     }
+    }
+   },
+   "C1_bilingual_no_smote": {
+    "train_rows": 9100,
+    "tfidf_features": 9594,
+    "smote_synthetic_vectors": 0,
+    "tests": {
+     "English": {
+      "n": 1135,
+      "accuracy": 0.9868,
+      "spam_precision": 1.0,
+      "spam_recall": 0.8438,
+      "spam_f1": 0.9153,
+      "ham_recall": 1.0,
+      "confusion": [
+       [
+        1039,
+        0
+       ],
+       [
+        15,
+        81
+       ]
+      ]
+     },
+     "Malay": {
+      "n": 600,
+      "accuracy": 0.9933,
+      "spam_precision": 1.0,
+      "spam_recall": 0.96,
+      "spam_f1": 0.9796,
+      "ham_recall": 1.0,
+      "confusion": [
+       [
+        500,
+        0
+       ],
+       [
+        4,
+        96
+       ]
+      ]
+     },
+     "Mixed": {
+      "n": 126,
+      "accuracy": 0.9921,
+      "spam_precision": 1.0,
+      "spam_recall": 0.9846,
+      "spam_f1": 0.9922,
+      "ham_recall": 1.0,
+      "confusion": [
+       [
+        61,
+        0
+       ],
+       [
+        1,
+        64
+       ]
+      ]
+     }
+    }
+   },
+   "C2_bilingual_smote": {
+    "train_rows": 9100,
+    "tfidf_features": 9594,
+    "smote_synthetic_vectors": 7484,
+    "tests": {
+     "English": {
+      "n": 1135,
+      "accuracy": 0.9674,
+      "spam_precision": 0.7287,
+      "spam_recall": 0.9792,
+      "spam_f1": 0.8356,
+      "ham_recall": 0.9663,
+      "confusion": [
+       [
+        1004,
+        35
+       ],
+       [
+        2,
+        94
+       ]
+      ]
+     },
+     "Malay": {
+      "n": 600,
+      "accuracy": 0.9983,
+      "spam_precision": 0.9901,
+      "spam_recall": 1.0,
+      "spam_f1": 0.995,
+      "ham_recall": 0.998,
+      "confusion": [
+       [
+        499,
+        1
+       ],
+       [
+        0,
+        100
+       ]
+      ]
+     },
+     "Mixed": {
+      "n": 126,
+      "accuracy": 1.0,
+      "spam_precision": 1.0,
+      "spam_recall": 1.0,
+      "spam_f1": 1.0,
+      "ham_recall": 1.0,
+      "confusion": [
+       [
+        61,
+        0
+       ],
+       [
+        0,
+        65
+       ]
+      ]
+     }
+    }
+   }
+  },
+  "cv": {
+   "C1_bilingual_no_smote": {
+    "mean_spam_f1": 0.9406,
+    "folds": [
+     0.9605,
+     0.9396,
+     0.9434,
+     0.929,
+     0.9302
+    ]
+   },
+   "C2_bilingual_smote": {
+    "mean_spam_f1": 0.9248,
+    "folds": [
+     0.9123,
+     0.9309,
+     0.9197,
+     0.9261,
+     0.9349
+    ]
+   }
+  },
+  "chosen_for_app": "C1_bilingual_no_smote"
+ },
+ "step17": {
+  "A_character": {
+   "English": {
+    "original": {
+     "n": 1135,
+     "accuracy": 0.9868,
+     "spam_recall": 0.8438,
+     "ham_recall": 1.0
+    },
+    "circled": {
+     "disguised": {
+      "n": 1135,
+      "accuracy": 0.9859,
+      "spam_recall": 0.8333,
+      "ham_recall": 1.0
+     },
+     "restored": {
+      "n": 1135,
+      "accuracy": 0.9868,
+      "spam_recall": 0.8438,
+      "ham_recall": 1.0
+     }
+    },
+    "fullwidth": {
+     "disguised": {
+      "n": 1135,
+      "accuracy": 0.985,
+      "spam_recall": 0.8229,
+      "ham_recall": 1.0
+     },
+     "restored": {
+      "n": 1135,
+      "accuracy": 0.9868,
+      "spam_recall": 0.8438,
+      "ham_recall": 1.0
+     }
+    },
+    "emoji": {
+     "disguised": {
+      "n": 1135,
+      "accuracy": 0.9824,
+      "spam_recall": 0.8021,
+      "ham_recall": 0.999
+     },
+     "restored": {
+      "n": 1135,
+      "accuracy": 0.9868,
+      "spam_recall": 0.8438,
+      "ham_recall": 1.0
+     }
+    }
+   },
+   "Malay": {
+    "original": {
+     "n": 600,
+     "accuracy": 0.9933,
+     "spam_recall": 0.96,
+     "ham_recall": 1.0
+    },
+    "circled": {
+     "disguised": {
+      "n": 600,
+      "accuracy": 0.9917,
+      "spam_recall": 0.95,
+      "ham_recall": 1.0
+     },
+     "restored": {
+      "n": 600,
+      "accuracy": 0.9933,
+      "spam_recall": 0.96,
+      "ham_recall": 1.0
+     }
+    },
+    "fullwidth": {
+     "disguised": {
+      "n": 600,
+      "accuracy": 0.9917,
+      "spam_recall": 0.95,
+      "ham_recall": 1.0
+     },
+     "restored": {
+      "n": 600,
+      "accuracy": 0.9933,
+      "spam_recall": 0.96,
+      "ham_recall": 1.0
+     }
+    },
+    "emoji": {
+     "disguised": {
+      "n": 600,
+      "accuracy": 0.9917,
+      "spam_recall": 0.95,
+      "ham_recall": 1.0
+     },
+     "restored": {
+      "n": 600,
+      "accuracy": 0.9933,
+      "spam_recall": 0.96,
+      "ham_recall": 1.0
+     }
+    }
+   },
+   "Mixed": {
+    "original": {
+     "n": 126,
+     "accuracy": 0.9921,
+     "spam_recall": 0.9846,
+     "ham_recall": 1.0
+    },
+    "circled": {
+     "disguised": {
+      "n": 126,
+      "accuracy": 0.9762,
+      "spam_recall": 0.9538,
+      "ham_recall": 1.0
+     },
+     "restored": {
+      "n": 126,
+      "accuracy": 0.9921,
+      "spam_recall": 0.9846,
+      "ham_recall": 1.0
+     }
+    },
+    "fullwidth": {
+     "disguised": {
+      "n": 126,
+      "accuracy": 0.9762,
+      "spam_recall": 0.9538,
+      "ham_recall": 1.0
+     },
+     "restored": {
+      "n": 126,
+      "accuracy": 0.9921,
+      "spam_recall": 0.9846,
+      "ham_recall": 1.0
+     }
+    },
+    "emoji": {
+     "disguised": {
+      "n": 126,
+      "accuracy": 0.9683,
+      "spam_recall": 0.9385,
+      "ham_recall": 1.0
+     },
+     "restored": {
+      "n": 126,
+      "accuracy": 0.9921,
+      "spam_recall": 0.9846,
+      "ham_recall": 1.0
+     }
+    }
+   }
+  },
+  "B_concept": {
+   "English": {
+    "original": {
+     "n": 187,
+     "accuracy": 0.9626,
+     "spam_recall": 0.8986,
+     "ham_recall": 1.0
+    },
+    "decorative": {
+     "raw": {
+      "n": 187,
+      "accuracy": 0.9626,
+      "spam_recall": 0.8986,
+      "ham_recall": 1.0
+     },
+     "mapped": {
+      "n": 187,
+      "accuracy": 0.9679,
+      "spam_recall": 0.913,
+      "ham_recall": 1.0
+     }
+    },
+    "substitution": {
+     "raw": {
+      "n": 187,
+      "accuracy": 0.9572,
+      "spam_recall": 0.8841,
+      "ham_recall": 1.0
+     },
+     "mapped": {
+      "n": 187,
+      "accuracy": 0.9626,
+      "spam_recall": 0.8986,
+      "ham_recall": 1.0
+     }
+    }
+   },
+   "Malay": {
+    "original": {
+     "n": 151,
+     "accuracy": 0.9934,
+     "spam_recall": 0.9855,
+     "ham_recall": 1.0
+    },
+    "decorative": {
+     "raw": {
+      "n": 151,
+      "accuracy": 0.9934,
+      "spam_recall": 0.9855,
+      "ham_recall": 1.0
+     },
+     "mapped": {
+      "n": 151,
+      "accuracy": 0.9934,
+      "spam_recall": 0.9855,
+      "ham_recall": 1.0
+     }
+    },
+    "substitution": {
+     "raw": {
+      "n": 151,
+      "accuracy": 0.9934,
+      "spam_recall": 0.9855,
+      "ham_recall": 1.0
+     },
+     "mapped": {
+      "n": 151,
+      "accuracy": 0.9934,
+      "spam_recall": 0.9855,
+      "ham_recall": 1.0
+     }
+    }
+   },
+   "Mixed": {
+    "original": {
+     "n": 70,
+     "accuracy": 1.0,
+     "spam_recall": 1.0,
+     "ham_recall": 1.0
+    },
+    "decorative": {
+     "raw": {
+      "n": 70,
+      "accuracy": 1.0,
+      "spam_recall": 1.0,
+      "ham_recall": 1.0
+     },
+     "mapped": {
+      "n": 70,
+      "accuracy": 1.0,
+      "spam_recall": 1.0,
+      "ham_recall": 1.0
+     }
+    },
+    "substitution": {
+     "raw": {
+      "n": 70,
+      "accuracy": 0.9857,
+      "spam_recall": 0.9825,
+      "ham_recall": 1.0
+     },
+     "mapped": {
+      "n": 70,
+      "accuracy": 1.0,
+      "spam_recall": 1.0,
+      "ham_recall": 1.0
+     }
+    }
+   }
+  }
+ }
+}

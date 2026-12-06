@@ -1,92 +1,125 @@
-import streamlit as st
-import pandas as pd
+"""Admin page: dashboard + history logs (users and their message inputs).
 
-from database import count_analyses, delete_analysis, list_analyses
+Step 21: the PNG/JPEG history-log export was removed.
+
+Experiments now live on their own page (views/admin_experiments.py) and
+reports on views/admin_reports.py.
+"""
+
+
+import pandas as pd
+import streamlit as st
+
+from database import delete_analysis, list_analyses, list_users
+from reports import BAND_LABEL, MYT, UNCERTAIN_FROM, row_band, spam_probability, to_myt
+from views.admin_common import admin_header, require_admin
+from views.ui import stat_cards
+
+
+def load_history_frame(limit=5000):
+    rows = list_analyses(limit=limit)
+    frame = pd.DataFrame(rows)
+    if frame.empty:
+        return rows, frame
+    frame["time_myt"] = pd.to_datetime(frame["analyzed_at"], utc=True, format="mixed").dt.tz_convert(MYT)
+    frame["user"] = frame["user_email"].fillna("(no account)")
+    frame["spam_probability"] = [spam_probability(r) for r in rows]
+    frame["band"] = [row_band(r) for r in rows]
+    return rows, frame
+
+
+def filter_controls(frame, key):
+    """Shared filters for history logs and admin reports. Returns (mask, description)."""
+    users = ["All users"] + sorted(frame["user"].unique())
+    c1, c2, c3 = st.columns([2, 1, 2])
+    user = c1.selectbox("User", users, key=f"{key}_user")
+    verdict = c2.selectbox("Verdict", ["All", "Suspicious", "Uncertain", "Legitimate",
+                                       "Not flagged (uncertain + legitimate)"],
+                           key=f"{key}_verdict")
+    first, last = frame["time_myt"].min().date(), frame["time_myt"].max().date()
+    dates = c3.date_input("Date range (MYT)", (first, last), key=f"{key}_dates")
+    text = st.text_input("Search message text", key=f"{key}_search")
+
+    mask = pd.Series(True, index=frame.index)
+    parts = []
+    if user != "All users":
+        mask &= frame["user"] == user
+        parts.append(f"user = {user}")
+    if verdict != "All":
+        if verdict.startswith("Not flagged"):
+            mask &= frame["prediction"] == "ham"
+        else:
+            mask &= frame["band"] == verdict.lower()
+        parts.append(f"verdict = {verdict}")
+    if isinstance(dates, (list, tuple)) and len(dates) == 2:
+        day = frame["time_myt"].dt.date
+        mask &= (day >= dates[0]) & (day <= dates[1])
+        parts.append(f"dates {dates[0]} to {dates[1]}")
+    if text.strip():
+        mask &= frame["message_text"].str.contains(text.strip(), case=False, regex=False)
+        parts.append(f'text contains "{text.strip()}"')
+    return mask, ("; ".join(parts) if parts else "All users, all dates")
 
 
 def show_admin_dashboard():
-    # Defense-in-depth: do not show content just because this function was called.
-    if not st.session_state.get("admin_authenticated", False):
-        st.error("Administrator login required.")
-        st.stop()
+    require_admin()
+    admin_header("History Logs", "Users and their message inputs")
 
-    top_left, top_right = st.columns([5, 1])
-    with top_left:
-        st.title("Safeguard — Admin Dashboard")
-        st.caption("Experimental results and stored analysis history")
-    with top_right:
-        st.write("Welcome,", st.session_state.get("admin_username", "admin"))
-        if st.button("Log out"):
-            st.session_state.pop("admin_authenticated", None)
-            st.session_state.pop("admin_username", None)
-            st.rerun()
+    try:
+        rows, frame = load_history_frame()
+        users = list_users()
+    except Exception as exc:
+        st.error(f"Could not load records ({type(exc).__name__}). If you use Supabase, check "
+                 "that the Step 19 migration SQL has been run.")
+        return
 
-    st.warning("Prototype authentication: further protections are required before public deployment.")
-    st.button("Retrain Core Model", disabled=True,
-              help="Retraining is not yet implemented")
+    n_spam = int((frame["prediction"] == "spam").sum()) if not frame.empty else 0
+    n_unc = int((frame["band"] == "uncertain").sum()) if not frame.empty else 0
+    stat_cards([(len(users), "Registered users", "ink", "users"),
+                (len(rows), "Messages checked", "violet", "message"),
+                (n_spam, "Likely a scam", "red", "alert"),
+                (n_unc, f"Be careful ({UNCERTAIN_FROM:.0%}–50%)", "amber", "help"),
+                (len(rows) - n_spam - n_unc, "Looks normal", "green", "check")])
 
-    exp1, exp2, exp3, history = st.tabs([
-        "Experiment 1 · Baseline", "Experiment 2 · Bilingual",
-        "Experiment 3 · Emoji", "Analysis History",
-    ])
+    logs_tab, users_tab = st.tabs(["History logs", "Registered users"])
 
-    with exp1:
-        st.subheader("Global English SMS Baseline")
-        st.caption("Previously recorded historical experiment; not live-evaluated here.")
-        a, b, c = st.columns(3)
-        a.metric("Reported accuracy", "95.16%")
-        b.metric("Original dataset messages", "5,572")
-        c.metric("Model connection", "Pending")
-        st.info("No training-over-epochs chart: the classifier uses MultinomialNB, "
-                "not epoch-based neural network training.")
-
-    with exp2:
-        st.subheader("Bilingual Model Challenge")
-        st.caption("60 constructed challenge messages; not real-world accuracy.")
-        a, b, c = st.columns(3)
-        a.metric("Model A: Raw", "93.3%")
-        b.metric("Model B: Original", "83.3%")
-        c.metric("Model C: Validated", "85.0%")
-        st.markdown("**Accuracy by language (20 examples per language)**")
-        frame = pd.DataFrame({
-            "Language": ["Malay", "English", "Mixed"],
-            "A — Raw": [100, 85, 95],
-            "B — Original": [80, 80, 90],
-            "C — Validated": [85, 80, 90],
-        }).set_index("Language")
-        st.bar_chart(frame, y_label="Accuracy (%)")
-        st.caption("100% held-out accuracy on the separate synthetic dataset does "
-                   "not imply perfect classification of realistic messages.")
-
-    with exp3:
-        st.subheader("Emoji Normalization Evaluation")
-        st.caption("Phase 4 concept emoji-to-word test, Model C, 60 constructed variants.")
-        a, b, c = st.columns(3)
-        a.metric("Original messages", "85.0%")
-        b.metric("Emojis, no mapping", "86.7%")
-        c.metric("Mapped concept emojis", "83.3%")
-        st.warning("Unconditional concept mapping worsened accuracy in this test.")
-        st.success("Character-level Unicode restoration passed seven standalone tests.")
-        st.info("Classifier-level assessment of 🅱️UY N🅾️W normalization is pending.")
-
-    with history:
-        st.subheader("Saved Message Analyses")
-        n = count_analyses()
-        st.metric("Completed analyses saved", n)
-        if n == 0:
-            st.info("There are no saved analyses yet. That's expected until "
-                    "the ML model is connected and completes a real prediction.")
+    with users_tab:
+        if users:
+            st.dataframe(pd.DataFrame([{
+                "User ID": u["id"], "Email": u["email"], "Name": u["display_name"],
+                "Sign-in": "Google" if u["auth_provider"] == "google" else "Email",
+                "Registered": to_myt(u["created_at"]), "Last login": to_myt(u["last_login_at"]),
+                "Scans": int(u["scans"] or 0), "Suspicious": int(u["flagged_spam"] or 0)}
+                for u in users]), hide_index=True, width="stretch")
         else:
-            rows = list_analyses(limit=200)
-            st.caption("Most recent 200 records (UTC timestamps). Messages may contain "
-                       "sensitive information. Keep this page administrator-only.")
-            st.dataframe(pd.DataFrame(rows), use_container_width=True,
-                         hide_index=True)
-            st.divider()
-            st.markdown("**Delete an analysis record**")
-            chosen_id = st.selectbox("Record ID", [r["id"] for r in rows])
-            sure = st.checkbox("I confirm I want to permanently delete this record")
-            if st.button("Delete selected record", disabled=not sure):
-                if delete_analysis(chosen_id):
-                    st.success("Record deleted.")
-                    st.rerun()
+            st.info("No users have registered yet.")
+
+    with logs_tab:
+        if frame.empty:
+            st.info("There are no saved analyses yet. Run a scan as a user first.")
+            return
+        mask, description = filter_controls(frame, "hist")
+        view = frame[mask]
+        st.caption(f"{len(view)} of {len(frame)} records · {description} · times in Malaysia time")
+        table = pd.DataFrame({
+            "ID": view["id"], "Time (MYT)": view["time_myt"].dt.strftime("%Y-%m-%d %H:%M"),
+            "User": view["user"], "Name": view["user_name"].fillna("-"),
+            "Verdict": view["band"].map({"suspicious": "🚨 Suspicious", "uncertain": "⚠️ Uncertain",
+                                         "legitimate": "✅ Legitimate"}),
+            "Spam probability": view["spam_probability"].map(
+                lambda p: f"{p:.1%}" if pd.notna(p) else "-"),
+            "Message input": view["message_text"]})
+        st.dataframe(table, hide_index=True, width="stretch",
+                     column_config={"Message input": st.column_config.TextColumn(width="large")})
+        if len(view):
+            st.bar_chart(view["band"].map(BAND_LABEL).value_counts(), y_label="Scans", color="#7C3AED")
+
+        st.divider()
+        st.markdown("**Delete an analysis record**")
+        st.caption("Removes the message, its result and any user reports made from it.")
+        chosen_id = st.selectbox("Record ID", list(view["id"]), key="hist_delete_id")
+        sure = st.checkbox("I confirm I want to permanently delete this record")
+        if st.button("Delete selected record", disabled=not sure):
+            if delete_analysis(chosen_id):
+                st.success("Record deleted.")
+                st.rerun()

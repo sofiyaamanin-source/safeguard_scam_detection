@@ -26,3 +26,8 @@ test_supabase_auth.py
 
 # Ignore accidentally created nested repository
 /Safeguard/
+
+# Local backups made during development (not part of the app)
+backup_*/
+# Google sign-in was removed
+README_Google_Login.txt

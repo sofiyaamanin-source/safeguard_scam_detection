@@ -25,6 +25,18 @@ def main():
         print("Required tables: FOUND")
         print("Administrator records:", n_admin)
         print("Analysis records:", n_analyses)
+        from database import missing_tables
+        missing = missing_tables()
+        if missing:
+            print("Step 19 tables: MISSING ->", ", ".join(missing))
+            print("Run Safeguard_Supabase_Migration_Step19_Users_Reports.sql in the SQL Editor.")
+        else:
+            with _pg_connect() as db:
+                n_users = db.execute("SELECT COUNT(*) AS n FROM safeguard_private.users").fetchone()["n"]
+                n_reports = db.execute("SELECT COUNT(*) AS n FROM safeguard_private.reports").fetchone()["n"]
+            print("Step 19 tables (users, reports, analyses.user_id): FOUND")
+            print("User accounts:", n_users)
+            print("Stored reports:", n_reports)
     
     except Exception as exc:
         error = str(exc).lower()

@@ -1,9 +1,46 @@
+# Safeguard theme (Step 23) - FindTag-style layout in purple.
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
+
 [theme]
 base = "light"
-primaryColor = "#E5484D"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F0F2F6"
-textColor = "#202938"
+primaryColor = "#7C3AED"
+backgroundColor = "#F6F4FB"
+secondaryBackgroundColor = "#EFEAF8"
+textColor = "#1B1230"
+linkColor = "#6D28D9"
+borderColor = "#E6E0F2"
+baseRadius = "12px"
+font = "Jakarta, sans-serif"
+headingFont = "Jakarta, sans-serif"
+headingFontWeights = [800, 700, 700, 700, 600, 600]
+
+[[theme.fontFaces]]
+family = "Jakarta"
+url = "app/static/fonts/plus-jakarta-sans-latin-400-normal.woff2"
+weight = 400
+[[theme.fontFaces]]
+family = "Jakarta"
+url = "app/static/fonts/plus-jakarta-sans-latin-500-normal.woff2"
+weight = 500
+[[theme.fontFaces]]
+family = "Jakarta"
+url = "app/static/fonts/plus-jakarta-sans-latin-600-normal.woff2"
+weight = 600
+[[theme.fontFaces]]
+family = "Jakarta"
+url = "app/static/fonts/plus-jakarta-sans-latin-700-normal.woff2"
+weight = 700
+[[theme.fontFaces]]
+family = "Jakarta"
+url = "app/static/fonts/plus-jakarta-sans-latin-800-normal.woff2"
+weight = 800
 
 [theme.sidebar]
-backgroundColor = "#F3F5F9"
+backgroundColor = "#1E1035"
+secondaryBackgroundColor = "#2B1850"
+textColor = "#D8CFF0"
+borderColor = "#34205E"
