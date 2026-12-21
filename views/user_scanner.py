@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
-from database import delete_user_analysis, save_analysis, save_report
+from database import save_analysis, save_report
 from ml_model import current_model_version, load_model
 from reports import risk_band, user_result_pdf
 from views.mcmc_report import mcmc_followup, reset_mcmc
@@ -23,15 +23,23 @@ EXAMPLES = {
 
 
 def set_example():
+    """Fill the box with the chosen example. The chosen pill stays highlighted."""
     choice = st.session_state.get("example_pill")
     if choice:
         st.session_state["message_text"] = EXAMPLES[choice]
         st.session_state.pop("result", None)
-    st.session_state["example_pill"] = None
+
+
+def message_edited():
+    """Typing over an example un-highlights its pill."""
+    choice = st.session_state.get("example_pill")
+    if choice and st.session_state.get("message_text") != EXAMPLES.get(choice):
+        st.session_state["example_pill"] = None
 
 
 def clear_message():
     st.session_state["message_text"] = ""
+    st.session_state["example_pill"] = None
     st.session_state.pop("result", None)
     reset_mcmc()
 
@@ -50,39 +58,19 @@ def store_user_report(user, analysis, title, file_name):
 
 
 def result_actions(user, analysis, top_terms=None, key_prefix="res"):
-    """Download-report and erase-message controls for one saved scan."""
+    """Download-report control for one scan."""
     record_id = analysis["id"]
     pdf = user_result_pdf(user, analysis, top_terms)
     st.session_state[f"pdf_{record_id}"] = pdf
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
     file_name = f"Safeguard_Report_{record_id or 'unsaved'}_{stamp}.pdf"
-    c1, c2 = st.columns(2)
-    with c1:
-        st.download_button("Download report (PDF)", pdf, file_name=file_name,
-                           mime="application/pdf", width="stretch",
-                           icon=":material/download:",
-                           key=f"{key_prefix}_dl_{record_id}",
-                           on_click=store_user_report if record_id else None,
-                           args=(user, analysis, f"Scan report #{record_id}", file_name)
-                           if record_id else None)
-    with c2:
-        if record_id:
-            with st.popover("Delete from my history", icon=":material/delete:",
-                            width="stretch"):
-                st.write("This permanently deletes the message, its result and any reports made "
-                         "from it from the Safeguard database. It cannot be undone.")
-                if st.button("Yes, erase permanently", type="primary",
-                             key=f"{key_prefix}_erase_{record_id}"):
-                    try:
-                        ok = delete_user_analysis(record_id, user["id"])
-                    except Exception as exc:
-                        st.error(f"Could not erase ({type(exc).__name__}).")
-                    else:
-                        if ok:
-                            st.session_state.pop("result", None)
-                            st.session_state["erased_msg"] = "Message deleted from your history."
-                            st.rerun()
-                        st.error("That record was not found in your account.")
+    st.download_button("Download report (PDF)", pdf, file_name=file_name,
+                       mime="application/pdf", width="stretch",
+                       icon=":material/download:",
+                       key=f"{key_prefix}_dl_{record_id}",
+                       on_click=store_user_report if record_id else None,
+                       args=(user, analysis, f"Scan report #{record_id}", file_name)
+                       if record_id else None)
     msg = st.session_state.pop("report_saved_msg", None)
     if msg:
         st.toast(msg)
@@ -161,27 +149,27 @@ def _empty_result():
 def show_user_scanner(user, on_logout):
     inject_css()
     topbar("Check a message", user["display_name"], user["email"])
-    erased = st.session_state.pop("erased_msg", None)
-    if erased:
-        st.toast(erased, icon=":material/delete:")
-
     first = (user["display_name"] or "there").split(" ")[0]
     hero(f"Hi {first} 👋 Got a strange message?",
-         "Check it before you reply. Paste an SMS or WhatsApp message in Malay, English or "
-         "both, and Safeguard tells you how likely it is to be a scam and what to do next.")
+         "Check it before you reply. Paste the message in Malay, English or both, and "
+         "Safeguard tells you how likely it is to be a scam and what to do next.")
 
     left, right = st.columns([1, 1.08], gap="medium")
     with left:
         with st.container(border=True):
             card_head("Your message", "Malay, English or mixed")
             message = st.text_area("Your message", placeholder="Paste the message here…",
-                                   height=190, key="message_text", label_visibility="collapsed")
+                                   height=190, key="message_text", label_visibility="collapsed",
+                                   on_change=message_edited)
+            st.markdown('<div class="sg-privacy">Before you check a message, remove any '
+                        'confidential details such as names, IC numbers, account numbers or '
+                        'addresses. Saved messages are kept in your history.</div>',
+                        unsafe_allow_html=True)
             st.pills("No message to test? Try an example:", list(EXAMPLES), key="example_pill",
                      on_change=set_example)
             if "storage_ack" not in st.session_state:
                 st.session_state["storage_ack"] = True
-            st.checkbox("Save this message and its result to my history (you can delete it "
-                        "anytime)", key="storage_ack")
+            st.checkbox("Save this message and its result to my history", key="storage_ack")
             with st.expander("Emoji settings"):
                 restore = st.toggle("Read emoji letters as normal letters (🅱️UY becomes BUY)",
                                     value=True, key="opt_restore")
@@ -205,7 +193,3 @@ def show_user_scanner(user, on_logout):
             with st.container(border=True):
                 card_head("Result")
                 _empty_result()
-
-    st.caption("Safeguard is a UiTM final-year project. Results are estimates and cannot prove "
-               "that a message is safe. To report a scam, call the National Scam Response "
-               "Centre at 997.")

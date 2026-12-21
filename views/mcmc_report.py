@@ -11,6 +11,7 @@ for (sender number, when/where received, screenshot) follow MCMC's public
 complaint guidance (aduan.mcmc.gov.my, aduanskmm@mcmc.gov.my).
 """
 
+import html
 from datetime import datetime, timedelta, timezone
 
 import streamlit as st
@@ -19,28 +20,37 @@ from database import save_report
 from reports import spam_probability, to_myt, user_result_pdf
 
 MCMC_EMAIL = "aduanskmm@mcmc.gov.my"
+CHANNELS = ["SMS", "WhatsApp", "Telegram", "Messenger", "E-mail", "Other"]
+REQUIRED = [("mcmc_subject", "the subject"), ("mcmc_sender", "the sender's number"),
+            ("mcmc_where", "how you received it"), ("mcmc_when", "when you received it"),
+            ("mcmc_body", "the message")]
 MYT = timezone(timedelta(hours=8))
 
 CSS = """
 <style>
 .st-key-mcmc_prompt, .st-key-mcmc_compose {
   position: fixed; right: 24px; z-index: 999990; background: #FFFFFF;
-  box-shadow: 0 12px 36px rgba(20, 33, 61, .28); border: 1px solid #E6ECF5;
+  box-shadow: 0 12px 36px rgba(30, 16, 53, .26); border: 1px solid #E6E0F2;
 }
-.st-key-mcmc_prompt { top: 88px; width: min(340px, 92vw); border-radius: 16px;
-  padding: 1rem 1.1rem .8rem; border-left: 6px solid #C0262D; }
+/* The question card is kept short and sits beside the page title and banner,
+   so it never covers the result card below it. */
+.st-key-mcmc_prompt { top: 142px; width: min(330px, 92vw); border-radius: 16px;
+  padding: .85rem 1rem .85rem; border-left: 6px solid #C0262D; gap: .5rem; }
+.st-key-mcmc_prompt > div { flex-shrink: 0; }
 .st-key-mcmc_compose { bottom: 0; width: min(470px, 96vw); max-height: 88vh;
-  overflow-y: auto; border-radius: 12px 12px 0 0; padding: 0 1rem .9rem; gap: .55rem; }
-.st-key-mcmc_head { background: #14213D; margin: 0 -1rem; padding: .35rem .5rem .35rem 1rem;
-  border-radius: 12px 12px 0 0; align-items: center; position: sticky; top: 0; z-index: 2;
+  overflow-y: auto; border-radius: 14px 14px 0 0; padding: 0 1rem .9rem; gap: .55rem; }
+/* Children must keep their natural height so the panel scrolls instead of squashing. */
+.st-key-mcmc_compose > div { flex-shrink: 0; }
+.st-key-mcmc_head { background: #1E1035; margin: 0 -1rem; padding: .35rem .5rem .35rem 1rem;
+  border-radius: 14px 14px 0 0; align-items: center; position: sticky; top: 0; z-index: 2;
   width: calc(100% + 2rem) !important; max-width: none !important; }
 .st-key-mcmc_head p { color: #FFFFFF; font-weight: 700; font-size: .95rem; margin: 0; }
 .st-key-mcmc_head button { background: transparent; border: none; color: #FFFFFF; }
 .st-key-mcmc_head button:hover { background: rgba(255,255,255,.12); color: #FFFFFF; }
 .sg-sim { background: #FEF3E2; color: #7A3E06; border-radius: 8px; padding: .35rem .6rem;
-  font-size: .8rem; }
-.sg-attach { display: inline-flex; gap: .5rem; align-items: center; border: 1px solid #E6ECF5;
-  background: #F7F9FC; border-radius: 8px; padding: .4rem .7rem; font-size: .85rem; color: #14213D; }
+  font-size: .8rem; margin-bottom: .35rem; }
+.sg-attach { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; border: 1px solid #E6E0F2;
+  background: #F7F5FC; border-radius: 8px; padding: .4rem .7rem; font-size: .85rem; color: #1E1035; }
 .sg-attach b { color: #C0262D; }
 @media (prefers-reduced-motion: no-preference) {
   .st-key-mcmc_prompt { animation: sg-in-right .35s ease-out both; }
@@ -51,6 +61,7 @@ CSS = """
 @media (max-width: 640px) { .st-key-mcmc_prompt, .st-key-mcmc_compose { right: 2vw; } }
 </style>
 """
+
 
 
 def _state():
@@ -71,7 +82,7 @@ def _body(user, analysis):
         "I would like to report a suspected scam message that I received.\n\n"
         f"Sender's number / ID: {s.get('mcmc_sender') or '[sender phone number or sender ID]'}\n"
         f"Date and time received: {s.get('mcmc_when') or '[date and time]'}\n"
-        f"Received through: {s.get('mcmc_where') or 'SMS'}\n"
+        f"Received through: {s.get('mcmc_where') or '[how you received it]'}\n"
         f"My phone number: [your phone number]\n\n"
         "Message content:\n"
         f"\"{analysis['message_text']}\"\n\n"
@@ -90,9 +101,8 @@ def _rebuild(user, analysis):
 def _prompt():
     with st.container(key="mcmc_prompt"):
         st.markdown("**Report this scam to MCMC?**")
-        st.caption("Reporting helps the Malaysian Communications and Multimedia Commission "
-                   "block scam numbers and links. We'll prepare the e-mail and attach your "
-                   "Safeguard report. You check it and press Send.")
+        st.caption("We'll prepare the e-mail with your Safeguard report attached. "
+                   "You check it and press Send.")
         c1, c2 = st.columns(2)
         if c1.button("Yes, report", type="primary", key="mcmc_yes", width="stretch"):
             _state()["stage"] = "compose"
@@ -108,7 +118,6 @@ def _compose(user, analysis):
     file_name = f"Safeguard_Report_{record}.pdf"
     if "mcmc_body" not in st.session_state:
         st.session_state["mcmc_subject"] = "Aduan mesej penipuan / Scam message report"
-        st.session_state["mcmc_where"] = "SMS"
         _rebuild(user, analysis)
 
     with st.container(key="mcmc_compose"):
@@ -125,11 +134,11 @@ def _compose(user, analysis):
         st.text_input("To", MCMC_EMAIL, disabled=True, key="mcmc_to")
         st.text_input("Subject", key="mcmc_subject")
         c1, c2 = st.columns(2)
-        c1.text_input("Sender's number", key="mcmc_sender", placeholder="e.g. 011-2345 6789",
+        c1.text_input("Sender's number *", key="mcmc_sender", placeholder="e.g. 011-2345 6789",
                       on_change=_rebuild, args=(user, analysis))
-        c2.selectbox("Received through", ["SMS", "WhatsApp", "Telegram", "E-mail", "Other"],
+        c2.selectbox("Received through *", CHANNELS, index=None, placeholder="Choose…",
                      key="mcmc_where", on_change=_rebuild, args=(user, analysis))
-        st.text_input("When did you receive it?", key="mcmc_when",
+        st.text_input("When did you receive it? *", key="mcmc_when",
                       placeholder="e.g. 29 Nov 2026, 10:15 am",
                       on_change=_rebuild, args=(user, analysis))
         st.text_area("Message", key="mcmc_body", height=230)
@@ -140,9 +149,13 @@ def _compose(user, analysis):
         st.download_button("Download a copy of the report", pdf, file_name=file_name,
                            mime="application/pdf", icon=":material/download:",
                            key="mcmc_dl", width="stretch")
-        st.caption("Tip: MCMC also asks for a screenshot of the message. In a real report, "
-                   "attach it before sending.")
+        st.caption("Fields marked with * are required.")
         if st.button("Send", type="primary", icon=":material/send:", key="mcmc_send"):
+            missing = [name for key, name in REQUIRED
+                       if not str(st.session_state.get(key) or "").strip()]
+            if missing:
+                st.error("Fill in " + ", ".join(missing) + " before sending.")
+                return
             ref = f"SG-MCMC-{datetime.now(MYT):%Y%m%d-%H%M%S}"
             try:
                 save_report("user_result", "user", user["email"],
@@ -161,9 +174,8 @@ def _compose(user, analysis):
 def _sent():
     with st.container(key="mcmc_prompt"):
         st.markdown("**Report sent (simulation)** ✅")
-        st.caption(f"Reference: {_state().get('ref')}. In the real system this would be "
-                   "e-mailed to MCMC with your report attached. Also consider calling the "
-                   "National Scam Response Centre at 997 if you lost money.")
+        st.caption(f"Reference {_state().get('ref')}. Saved to your reports; no real "
+                   "e-mail was sent.")
         if st.button("Close", key="mcmc_done", width="stretch"):
             _state()["stage"] = "closed"
             st.rerun()

@@ -67,6 +67,21 @@ def clean_text(text):
     return text
 
 
+def _myt_datetime(value):
+    if value is None:
+        return None
+    try:
+        if isinstance(value, datetime):
+            dt = value
+        else:
+            dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(MYT)
+    except ValueError:
+        return None
+
+
 def to_myt(value):
     """Database timestamps (UTC) -> 'YYYY-MM-DD HH:MM MYT'."""
     if value is None or value == "":
@@ -98,7 +113,67 @@ def risk_band(prediction, spam_p):
     return "legitimate"
 
 
-BAND_LABEL = {"suspicious": "Suspicious", "uncertain": "Uncertain", "legitimate": "Legitimate"}
+BAND_LABEL = {"suspicious": "Likely a scam", "uncertain": "Be careful", "legitimate": "Looks normal"}
+BAND_RGB = {"suspicious": (192, 38, 45), "uncertain": (217, 119, 6), "legitimate": (21, 128, 61)}
+BANDS = ("suspicious", "uncertain", "legitimate")
+
+# Placeholders created by contact normalization, shown in plain words in the analysis.
+TOKEN_NAMES = {"url": "[a link]", "phone": "[a phone number]", "email": "[an e-mail address]"}
+
+
+def analyse_rows(rows):
+    """Summary numbers behind the charts in the admin report and the Reports page."""
+    from collections import Counter
+    bands = [row_band(r) for r in rows]
+    counts = Counter(bands)
+    per_day = {}
+    hours = Counter()
+    for r, b in zip(rows, bands):
+        when = _myt_datetime(r.get("analyzed_at"))
+        if when is None:
+            continue
+        per_day.setdefault(when.date(), Counter())[b] += 1
+        hours[when.hour] += 1
+    buckets = [0] * 10
+    for r in rows:
+        p = spam_probability(r)
+        if p is not None:
+            buckets[min(int(p * 10), 9)] += 1
+    words = Counter()
+    flagged = [r for r, b in zip(rows, bands) if b == "suspicious"]
+    for r in flagged:
+        tokens = set((r.get("normalized_text") or "").lower().split())
+        for t in tokens:
+            t = t.strip("<>")
+            if len(t) > 2 or t in TOKEN_NAMES:
+                words[TOKEN_NAMES.get(t, t)] += 1
+    users = Counter(r.get("user_email") or "(no account)" for r in rows)
+    return {"total": len(rows), "counts": counts, "per_day": dict(sorted(per_day.items())),
+            "hours": hours, "buckets": buckets, "top_words": sorted(words.items(), key=lambda kv: (-kv[1], kv[0]))[:10],
+            "n_flagged": len(flagged), "users": users}
+
+
+def key_findings(a):
+    """A few plain-language sentences describing the analysis."""
+    total = a["total"]
+    if not total:
+        return []
+    c = a["counts"]
+    out = [f"{c['suspicious']} of {total} checked messages ({c['suspicious'] / total:.0%}) were "
+           f"marked \"Likely a scam\", {c['uncertain']} \"Be careful\" and "
+           f"{c['legitimate']} \"Looks normal\"."]
+    if a["per_day"]:
+        day, cnt = max(a["per_day"].items(), key=lambda kv: sum(kv[1].values()))
+        out.append(f"The busiest day was {day:%d %b %Y} with {sum(cnt.values())} checks.")
+    if a["top_words"] and a["n_flagged"]:
+        word, n = a["top_words"][0]
+        out.append(f"The most common feature of scam-flagged messages was {word}, found in "
+                   f"{n} of {a['n_flagged']} of them ({n / a['n_flagged']:.0%}).")
+    high = sum(a["buckets"][9:])
+    if high:
+        out.append(f"{high} message{'' if high == 1 else 's'} had a scam probability of 90% or more, which means the "
+                   f"model was very confident about them.")
+    return out
 
 
 def row_band(row):
@@ -188,7 +263,7 @@ def _kv(pdf, rows):
 def _table(pdf, headers, rows, widths, font_size=8.5):
     pdf.set_font(pdf.family_name, "", font_size)
     from fpdf.fonts import FontFace
-    heading = FontFace(emphasis="BOLD", color=(255, 255, 255), fill_color=(30, 58, 138))
+    heading = FontFace(emphasis="BOLD", color=(255, 255, 255), fill_color=(43, 24, 80))
     with pdf.table(col_widths=widths, text_align="LEFT", line_height=4.6 * font_size / 8.5,
                    headings_style=heading, first_row_as_headings=True,
                    width=sum(widths)) as table:
@@ -199,6 +274,124 @@ def _table(pdf, headers, rows, widths, font_size=8.5):
             row = table.row()
             for v in r:
                 row.cell(clean_text(v))
+
+
+def _chart_box(pdf, title, height):
+    """Start a chart: page break if needed, print the title, return the top y."""
+    if pdf.get_y() + height + 12 > pdf.h - 20:
+        pdf.add_page()
+    pdf.set_font(pdf.family_name, "B", 10)
+    pdf.cell(0, 6, clean_text(title), new_x="LMARGIN", new_y="NEXT")
+    return pdf.get_y() + 1
+
+
+def _hbars(pdf, title, items, value_fmt=lambda v, t: f"{v} ({v / t:.0%})" if t else str(v)):
+    """Horizontal bars. items: [(label, value, (r, g, b))]."""
+    if not items:
+        return
+    top = _chart_box(pdf, title, 7 * len(items))
+    x0, label_w, bar_w = pdf.l_margin, 48, 100
+    total = sum(v for _, v, _ in items)
+    biggest = max(v for _, v, _ in items) or 1
+    pdf.set_font(pdf.family_name, "", 8.5)
+    for i, (label, value, rgb) in enumerate(items):
+        y = top + i * 7
+        pdf.set_xy(x0, y)
+        pdf.cell(label_w, 5, clean_text(label)[:34])
+        pdf.set_fill_color(240, 237, 248)
+        pdf.rect(x0 + label_w, y + .8, bar_w, 3.6, style="F")
+        pdf.set_fill_color(*rgb)
+        pdf.rect(x0 + label_w, y + .8, max(bar_w * value / biggest, .6), 3.6, style="F")
+        pdf.set_xy(x0 + label_w + bar_w + 3, y)
+        pdf.cell(30, 5, value_fmt(value, total))
+    pdf.set_y(top + 7 * len(items) + 3)
+
+
+def _columns(pdf, title, labels, stacks, height=42, note=""):
+    """Vertical (stacked) columns. stacks: one list per column of (value, rgb)."""
+    if not labels:
+        return
+    top = _chart_box(pdf, title, height + 14)
+    x0, width = pdf.l_margin + 8, pdf.w - pdf.l_margin - pdf.r_margin - 8
+    biggest = max(sum(v for v, _ in st) for st in stacks) or 1
+    step = width / len(labels)
+    bar = min(step * .65, 14)
+    base = top + height
+    pdf.set_draw_color(220, 214, 235)
+    pdf.line(x0, base, x0 + width, base)
+    pdf.set_font(pdf.family_name, "", 7)
+    pdf.set_text_color(110, 100, 130)
+    pdf.set_xy(pdf.l_margin, top - 1)
+    pdf.cell(8, 4, str(biggest))
+    pdf.set_xy(pdf.l_margin, base - 3)
+    pdf.cell(8, 4, "0")
+    for i, (label, stack) in enumerate(zip(labels, stacks)):
+        x = x0 + i * step + (step - bar) / 2
+        y = base
+        for value, rgb in stack:
+            h = height * value / biggest
+            if h > 0:
+                pdf.set_fill_color(*rgb)
+                pdf.rect(x, y - h, bar, h, style="F")
+                y -= h
+        total = sum(v for v, _ in stack)
+        if total:
+            pdf.set_xy(x - 2, y - 4.5)
+            pdf.set_text_color(30, 16, 53)
+            pdf.cell(bar + 4, 4, str(total), align="C")
+            pdf.set_text_color(110, 100, 130)
+        if len(labels) <= 16 or i % max(1, len(labels) // 12) == 0:
+            pdf.set_xy(x0 + i * step, base + 1)
+            pdf.cell(step, 4, clean_text(label), align="C")
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_y(base + 7)
+    if note:
+        _para(pdf, note, size=8)
+
+
+def _legend(pdf):
+    pdf.set_font(pdf.family_name, "", 8)
+    x = pdf.l_margin
+    y = pdf.get_y()
+    for b in BANDS:
+        pdf.set_fill_color(*BAND_RGB[b])
+        pdf.rect(x, y + 1.2, 3, 3, style="F")
+        pdf.set_xy(x + 4, y)
+        pdf.cell(30, 5, BAND_LABEL[b])
+        x += 34
+    pdf.ln(7)
+
+
+def _analysis_section(pdf, rows):
+    a = analyse_rows(rows)
+    _heading(pdf, "Key findings")
+    for line in key_findings(a):
+        _para(pdf, "- " + line)
+    _heading(pdf, "Data analysis")
+    _hbars(pdf, "1. Results of all checked messages",
+           [(BAND_LABEL[b], a["counts"].get(b, 0), BAND_RGB[b]) for b in BANDS])
+    days = list(a["per_day"].items())[-31:]
+    if days:
+        _columns(pdf, "2. Messages checked per day",
+                 [f"{d:%d/%m}" for d, _ in days],
+                 [[(c.get(b, 0), BAND_RGB[b]) for b in BANDS] for _, c in days])
+        _legend(pdf)
+    if a["total"]:
+        colours = [BAND_RGB["legitimate"]] + [BAND_RGB["uncertain"]] * 4 + [BAND_RGB["suspicious"]] * 5
+        _columns(pdf, "3. How sure the model was (scam probability)",
+                 [f"{i * 10}-{i * 10 + 10}%" for i in range(10)],
+                 [[(n, c)] for n, c in zip(a["buckets"], colours)],
+                 note="Bars on the right are messages the model was very sure were scams; bars on "
+                      "the left are messages it was sure were normal. Bars in the middle are the "
+                      "unclear cases.")
+    if a["top_words"]:
+        _hbars(pdf, f"4. Most common words in scam-flagged messages (out of {a['n_flagged']})",
+               [(w, n, (124, 58, 237)) for w, n in a["top_words"]],
+               value_fmt=lambda v, t: f"{v} message" + ("" if v == 1 else "s"))
+        _para(pdf, "Words are shown after processing (stemmed), so 'sahkan' may appear as 'sah'.",
+              size=8)
+    pdf.set_fill_color(255, 255, 255)
+    pdf.set_draw_color(0, 0, 0)
 
 
 def _bytes(pdf):
@@ -258,7 +451,7 @@ def user_result_pdf(user, analysis, top_terms=None):
 
     _heading(pdf, "About this result")
     _para(pdf, "Safeguard uses a TF-IDF + Multinomial Naive Bayes model (Model C) trained on "
-               "English and Malay SMS messages. The probability is the model's estimate, not a "
+               "English and Malay messages. The probability is the model's estimate, not a "
                "guaranteed risk level. Safeguard is an awareness tool and a final-year project "
                "prototype; it cannot prove that a message is safe or a scam.", size=9)
     return _bytes(pdf)
@@ -277,14 +470,16 @@ def admin_summary_pdf(rows, admin_name, filters_text, include_messages=True):
         ("Prepared by", f"Administrator: {admin_name}"),
         ("Filters", filters_text),
         ("Scans included", str(total)),
-        ("Flagged suspicious", f"{spam} ({spam / total:.1%})" if total else "0"),
-        ("Not flagged", f"{total - spam} ({(total - spam) / total:.1%})" if total else "0"),
-        ("  of which uncertain", str(sum(row_band(r) == "uncertain" for r in rows))
-            + f" (spam probability {UNCERTAIN_FROM:.0%}-50%)"),
+        ("Likely a scam", f"{spam} ({spam / total:.1%})" if total else "0"),
+        ("Be careful", f"{sum(row_band(r) == 'uncertain' for r in rows)} "
+                       f"(scam probability {UNCERTAIN_FROM:.0%}-50%)"),
+        ("Looks normal", str(sum(row_band(r) == "legitimate" for r in rows))),
         ("Distinct users", str(len(users))),
     ])
 
     if total:
+        _analysis_section(pdf, rows)
+
         _heading(pdf, "Results per user")
         per_user = {}
         for r in rows:
@@ -295,7 +490,7 @@ def admin_summary_pdf(rows, admin_name, filters_text, include_messages=True):
             d["spam"] += r["prediction"] == "spam"
         table_rows = [(email, d["name"], str(d["n"]), str(d["spam"]), str(d["n"] - d["spam"]),
                        to_myt(d["last"])) for email, d in sorted(per_user.items())]
-        _table(pdf, ["User email", "Name", "Scans", "Suspicious", "Legitimate", "Latest scan"],
+        _table(pdf, ["User email", "Name", "Scans", "Likely a scam", "Other", "Latest scan"],
                table_rows, (52, 30, 16, 22, 22, 38))
 
         _heading(pdf, "Scan log")

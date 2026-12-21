@@ -13,7 +13,7 @@ import streamlit as st
 from database import delete_analysis, list_analyses, list_users
 from reports import BAND_LABEL, MYT, UNCERTAIN_FROM, row_band, spam_probability, to_myt
 from views.admin_common import admin_header, require_admin
-from views.ui import stat_cards
+from views.ui import stat_cards, verdict_breakdown
 
 
 def load_history_frame(limit=5000):
@@ -78,7 +78,7 @@ def show_admin_dashboard():
     stat_cards([(len(users), "Registered users", "ink", "users"),
                 (len(rows), "Messages checked", "violet", "message"),
                 (n_spam, "Likely a scam", "red", "alert"),
-                (n_unc, f"Be careful ({UNCERTAIN_FROM:.0%}–50%)", "amber", "help"),
+                (n_unc, "Be careful", "amber", "help"),
                 (len(rows) - n_spam - n_unc, "Looks normal", "green", "check")])
 
     logs_tab, users_tab = st.tabs(["History logs", "Registered users"])
@@ -87,7 +87,6 @@ def show_admin_dashboard():
         if users:
             st.dataframe(pd.DataFrame([{
                 "User ID": u["id"], "Email": u["email"], "Name": u["display_name"],
-                "Sign-in": "Google" if u["auth_provider"] == "google" else "Email",
                 "Registered": to_myt(u["created_at"]), "Last login": to_myt(u["last_login_at"]),
                 "Scans": int(u["scans"] or 0), "Suspicious": int(u["flagged_spam"] or 0)}
                 for u in users]), hide_index=True, width="stretch")
@@ -98,21 +97,23 @@ def show_admin_dashboard():
         if frame.empty:
             st.info("There are no saved analyses yet. Run a scan as a user first.")
             return
+        breakdown_slot = st.container()     # filled after filtering, shown above the filters
         mask, description = filter_controls(frame, "hist")
         view = frame[mask]
+        if len(view):
+            with breakdown_slot:
+                verdict_breakdown(view["band"].value_counts().to_dict())
         st.caption(f"{len(view)} of {len(frame)} records · {description} · times in Malaysia time")
         table = pd.DataFrame({
             "ID": view["id"], "Time (MYT)": view["time_myt"].dt.strftime("%Y-%m-%d %H:%M"),
             "User": view["user"], "Name": view["user_name"].fillna("-"),
-            "Verdict": view["band"].map({"suspicious": "🚨 Suspicious", "uncertain": "⚠️ Uncertain",
-                                         "legitimate": "✅ Legitimate"}),
+            "Verdict": view["band"].map({"suspicious": "🚨 Likely a scam", "uncertain": "⚠️ Be careful",
+                                         "legitimate": "✅ Looks normal"}),
             "Spam probability": view["spam_probability"].map(
                 lambda p: f"{p:.1%}" if pd.notna(p) else "-"),
             "Message input": view["message_text"]})
         st.dataframe(table, hide_index=True, width="stretch",
                      column_config={"Message input": st.column_config.TextColumn(width="large")})
-        if len(view):
-            st.bar_chart(view["band"].map(BAND_LABEL).value_counts(), y_label="Scans", color="#7C3AED")
 
         st.divider()
         st.markdown("**Delete an analysis record**")

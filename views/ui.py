@@ -59,6 +59,15 @@ ICONS = {
     "message": '<path d="M4 5h16v11H9l-5 4z"/>',
     "lock": '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     "flag": '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "link": '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    "key": '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/>',
+    "gift": '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M3 9h18"/><path d="M12 9v11"/><path d="M12 9c-2-4-6-4-6-1.5S9 9 12 9c3 0 6-.5 6-2.5S14 5 12 9z"/>',
+    "coin": '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2-.5-2.5-1.5"/><path d="M12 6.5V8"/><path d="M12 16v1.5"/>',
+    "phone": '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+    "ban": '<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',
+    "search": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    "call": '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
 }
 
 
@@ -78,7 +87,8 @@ CSS = """
   --sg-shadow: 0 1px 2px rgba(30,16,53,.04), 0 8px 24px rgba(30,16,53,.06);
   --sg-shadow-lg: 0 20px 50px rgba(30,16,53,.16);
 }
-.block-container { max-width: 1180px; padding-top: 1.4rem; padding-bottom: 3rem; }
+.block-container { max-width: 1180px; padding-top: 3.4rem; padding-bottom: 3rem; }
+[data-testid="stHeader"] { background: transparent; }
 h1, h2, h3, h4 { color: var(--sg-ink); letter-spacing: -.02em; }
 .stMarkdown h4 { font-size: 1.15rem; font-weight: 700; }
 .stMarkdown h3 { font-size: 1.4rem; }
@@ -169,6 +179,17 @@ section[data-testid="stSidebar"] .stButton > button:hover {
 .sg-muted { color: var(--sg-muted); font-size: .9rem; }
 
 /* ---------- inputs and buttons ---------- */
+.sg-privacy { display: flex; gap: .5rem; align-items: flex-start; background: #FEF7EC;
+  border: 1px solid #F6D9A8; color: #7A3E06; border-radius: 10px; padding: .55rem .75rem;
+  font-size: .84rem; line-height: 1.45; margin: -.2rem 0 .6rem; }
+.sg-privacy::before { content: "!"; flex: none; width: 18px; height: 18px; border-radius: 50%;
+  background: #D97706; color: #fff; font-weight: 800; font-size: .72rem; display: flex;
+  align-items: center; justify-content: center; margin-top: .1rem; }
+[data-testid="stButtonGroup"] button[aria-checked="true"] {
+  background: var(--sg-violet-dk) !important; border-color: var(--sg-violet-dk) !important;
+  color: #FFFFFF !important; box-shadow: 0 4px 12px rgba(124,58,237,.28);
+}
+[data-testid="stButtonGroup"] button[aria-checked="true"] p { color: #FFFFFF !important; }
 div[data-testid="stTextArea"] textarea, div[data-testid="stTextInput"] input {
   background: #FCFBFE; border-radius: 12px;
 }
@@ -342,3 +363,24 @@ def history_item(band, text, meta):
 def account_menu(user, on_logout):
     """Kept for older imports: now shows the FindTag-style top bar only."""
     topbar("", user["display_name"], user["email"])
+
+
+def verdict_breakdown(counts, title="Verdicts in the filtered log"):
+    """Compact horizontal bars: one row per verdict, count and share printed beside it."""
+    total = sum(counts.values()) or 1
+    rows = ""
+    for band in ("suspicious", "uncertain", "legitimate"):
+        n = counts.get(band, 0)
+        s = BAND_STYLE[band]
+        rows += (f'<div style="display:grid;grid-template-columns:120px 1fr 96px;gap:.8rem;'
+                 f'align-items:center;margin:.45rem 0">'
+                 f'<span class="sg-hist-badge" style="background:{s["tint"]};color:{s["color"]};'
+                 f'justify-self:start">{esc(s["tag"])}</span>'
+                 f'<div style="background:#F1EDF8;border-radius:999px;height:12px;overflow:hidden">'
+                 f'<div style="width:{n / total * 100:.1f}%;height:100%;background:{s["color"]};'
+                 f'border-radius:999px"></div></div>'
+                 f'<span style="font-weight:700;color:#1E1035;font-size:.92rem">{n:,}'
+                 f'<span style="color:#6B6383;font-weight:500"> ({n / total:.0%})</span></span></div>')
+    st.markdown(f'<div class="sg-result" style="padding:1rem 1.3rem">'
+                f'<div style="font-weight:700;color:#1E1035;margin-bottom:.3rem">{esc(title)}</div>'
+                f'{rows}</div>', unsafe_allow_html=True)

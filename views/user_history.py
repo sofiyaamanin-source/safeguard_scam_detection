@@ -1,4 +1,4 @@
-"""Step 20: a user's own scan history, with delete and report download."""
+"""Step 20: a user's own scan history, with report download."""
 
 import streamlit as st
 
@@ -14,9 +14,6 @@ FILTERS = {"All": None, "Likely a scam": "suspicious", "Be careful": "uncertain"
 def show_user_history(user, on_logout):
     inject_css()
     topbar("My history", user["display_name"], user["email"])
-    erased = st.session_state.pop("erased_msg", None)
-    if erased:
-        st.toast(erased, icon=":material/delete:")
 
     try:
         rows = list_analyses(limit=500, user_id=user["id"])
@@ -40,7 +37,7 @@ def show_user_history(user, on_logout):
                 (counts["suspicious"], "Likely a scam", "red", "alert"),
                 (counts["uncertain"], "Be careful", "amber", "help"),
                 (counts["legitimate"], "Looks normal", "green", "check")])
-    card_head("Your messages", "Open one to download its report or delete it")
+    card_head("Your messages", "Open one to see it again or download its report")
     choice = st.segmented_control(
         "Show", list(FILTERS), default="All", key="hist_filter",
         format_func=lambda k: k if k == "All" else f"{k} ({counts[FILTERS[k]]})")

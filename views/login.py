@@ -6,7 +6,7 @@ Google sign-in was removed in Step 23 at the developer's request.
 import streamlit as st
 
 from auth import register_user, verify_admin, verify_user
-from views.ui import esc, icon, inject_css
+from views.ui import icon, inject_css
 
 
 def _sign_in(identifier, password):
@@ -45,17 +45,13 @@ def show_login():
 <div class="sg-auth-side">
   <div class="sg-pill" style="align-self:flex-start">{icon("shield", 14)} Malay and English scam checker</div>
   <h2>Check a message<br>before you trust it.</h2>
-  <p>Paste any SMS or WhatsApp message. Safeguard tells you how likely it is to be a scam
+  <p>Paste any message you received. Safeguard tells you how likely it is to be a scam
   and what to do next.</p>
   <ul>
     <li>{tick} Works with Malay, English and mixed messages</li>
     <li>{tick} Reads emoji tricks like 🅱️ANK and 🎁</li>
     <li>{tick} One sign-in for users and administrators</li>
   </ul>
-  <div class="sg-bubble-row">
-    <div class="sg-bubble">{esc("Akaun anda telah disekat. Sila sahkan maklumat di http://bit.ly/... dalam masa 24 jam.")}</div>
-    <span class="sg-tag" style="background:#C0262D">Likely a scam</span>
-  </div>
 </div>""", unsafe_allow_html=True)
 
     with form:
@@ -63,7 +59,6 @@ def show_login():
             sign_in_tab, register_tab = st.tabs(["Log in", "Create account"])
             with sign_in_tab:
                 st.markdown("### Welcome back")
-                st.caption("Users: your email. Administrators: your admin username.")
                 with st.form("sign_in_form", border=False):
                     identifier = st.text_input("Email or admin username",
                                                placeholder="you@example.com")
@@ -99,5 +94,3 @@ def show_login():
                         st.session_state["user"] = user
                         st.rerun()
 
-    st.caption("Safeguard is a UiTM final-year project prototype. Results are estimates, not a "
-               "guarantee. Passwords are stored only as salted scrypt hashes.")
